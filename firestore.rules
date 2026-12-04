@@ -1,0 +1,179 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // An admin is any user who has a document in /admins/{their uid}.
+    // Create that document by hand in the Firebase console (see README).
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isApprovedOwner(uid) {
+      return isOwner(uid)
+        && get(/databases/$(database)/documents/restaurants/$(uid)).data.status == 'approved';
+    }
+
+    // Shared checks for a dish document.
+    function validDish() {
+      return request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.price is number
+        && request.resource.data.price >= 0
+        && request.resource.data.get('image', '').size() < 400000;
+    }
+
+    // Finder usage counters: a counter may start at 0 or 1, and later grow by at most 1 per write.
+    function counterStart(field) {
+      return request.resource.data.get(field, 0) in [0, 1];
+    }
+
+    function counterStep(field) {
+      return request.resource.data.get(field, 0)
+        in [resource.data.get(field, 0), resource.data.get(field, 0) + 1];
+    }
+
+    match /admins/{uid} {
+      allow get: if isOwner(uid);
+    }
+
+    // username -> uid lookup. Doubles as the "username is unique" lock.
+    match /usernames/{name} {
+      allow get: if true;
+      allow create: if signedIn()
+        && name.matches('^[a-z0-9_]{3,24}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    match /restaurants/{uid} {
+      // Owner and admin first, so a not-yet-created document doesn't error for its owner.
+      allow get: if isOwner(uid) || isAdmin() || resource.data.status == 'approved';
+      // The public "Find food" page lists approved restaurants only.
+      allow list: if isAdmin() || resource.data.status == 'approved';
+
+      allow create: if isOwner(uid)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly([
+          'username', 'name', 'nameAm', 'description', 'descriptionAm',
+          'location', 'lat', 'lng', 'phone', 'currency', 'theme', 'categories', 'status', 'createdAt'
+        ])
+        && (!('theme' in request.resource.data)
+          || (request.resource.data.theme is string && request.resource.data.theme.size() <= 20))
+        && (!('lat' in request.resource.data) || request.resource.data.lat is number)
+        && (!('lng' in request.resource.data) || request.resource.data.lng is number)
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120;
+
+      // Owners edit their details; only admins change the approval status.
+      allow update: if (isOwner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name', 'nameAm', 'description', 'descriptionAm',
+            'location', 'lat', 'lng', 'phone', 'currency', 'theme', 'categories'
+          ])
+          && (!('theme' in request.resource.data)
+            || (request.resource.data.theme is string && request.resource.data.theme.size() <= 20)))
+        || (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+
+      allow delete: if isAdmin();
+
+      // Dish photos must come from the admin library (libraryId is set).
+      match /menu/{itemId} {
+        allow read: if true;
+
+        allow create: if isApprovedOwner(uid)
+          && validDish()
+          && (request.resource.data.get('image', '') == ''
+              || request.resource.data.get('libraryId', '') != '');
+
+        // Updates may keep an existing image (older dishes with uploaded photos),
+        // remove it, or replace it with a library photo.
+        allow update: if isApprovedOwner(uid)
+          && validDish()
+          && (request.resource.data.get('image', '') == resource.data.get('image', '')
+              || request.resource.data.get('image', '') == ''
+              || request.resource.data.get('libraryId', '') != '');
+
+        allow delete: if isApprovedOwner(uid);
+      }
+
+      match /qrcodes/{codeId} {
+        allow read, write: if isApprovedOwner(uid);
+      }
+
+      // Scan counters. Anyone opening a menu may add exactly +1 to a counter;
+      // only admins can read them.
+      match /scans/{scanId} {
+        allow read: if isAdmin();
+
+        allow create: if get(/databases/$(database)/documents/restaurants/$(uid)).data.status == 'approved'
+          && request.resource.data.keys().hasOnly(['label', 'scans', 'lastAt'])
+          && request.resource.data.scans == 1
+          && request.resource.data.label is string
+          && request.resource.data.label.size() <= 40
+          && request.resource.data.lastAt is number;
+
+        allow update: if get(/databases/$(database)/documents/restaurants/$(uid)).data.status == 'approved'
+          && request.resource.data.keys().hasOnly(['label', 'scans', 'lastAt'])
+          && request.resource.data.scans == resource.data.scans + 1
+          && request.resource.data.label == resource.data.label
+          && request.resource.data.lastAt is number;
+      }
+    }
+
+    // Lets the public "Find food" page read dishes across every restaurant in one query.
+    // (It then keeps only dishes whose restaurant is approved.)
+    match /{path=**}/menu/{itemId} {
+      allow read: if true;
+    }
+
+    // Public food photos managed by admins. Thumbnails live in foodLibrary,
+    // full-size images in foodImages so browsing stays light.
+    match /foodLibrary/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /foodImages/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // Daily usage counters written by the public finder app. Only admins can read them.
+    match /finderStats/{day} {
+      allow read: if isAdmin();
+
+      allow create: if day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.keys().hasOnly([
+          'day', 'lastAt', 'visits', 'visitors', 'nearby', 'searches', 'menus', 'directions', 'calls'
+        ])
+        && request.resource.data.day == day
+        && request.resource.data.lastAt is number
+        && counterStart('visits') && counterStart('visitors') && counterStart('nearby')
+        && counterStart('searches') && counterStart('menus')
+        && counterStart('directions') && counterStart('calls');
+
+      allow update: if request.resource.data.keys().hasOnly([
+          'day', 'lastAt', 'visits', 'visitors', 'nearby', 'searches', 'menus', 'directions', 'calls'
+        ])
+        && request.resource.data.day == resource.data.day
+        && request.resource.data.lastAt is number
+        && counterStep('visits') && counterStep('visitors') && counterStep('nearby')
+        && counterStep('searches') && counterStep('menus')
+        && counterStep('directions') && counterStep('calls');
+    }
+  }
+}
