@@ -7,7 +7,7 @@ import { am, en, useT } from "@/lib/i18n";
 import { trackUse, trackVisit } from "@/lib/track";
 import type { FDish, FRestaurant } from "@/lib/types";
 
-const MENU_URL = (process.env.NEXT_PUBLIC_MENU_URL ?? "").replace(/\/$/, "");
+const MENU_URL = (config.NEXT_PUBLIC_MENU_URL ?? "").replace(/\/$/, "");
 const RADII = [1, 3, 5, 10];
 const TAGS = ["fasting", "vegetarian", "spicy"] as const;
 type Tag = (typeof TAGS)[number];
