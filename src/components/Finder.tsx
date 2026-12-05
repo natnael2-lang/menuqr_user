@@ -78,6 +78,32 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   );
 }
 
+/** Compact pill for the distance row: fills its grid cell, so five fit on a phone without scrolling. */
+function RadiusChip({
+  active,
+  onClick,
+  wide,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`h-9 min-w-0 cursor-pointer truncate rounded-full px-2 text-[13px] font-semibold transition-colors sm:h-10 sm:text-sm ${
+        wide ? "col-span-2" : ""
+      } ${active ? "bg-ink text-paper" : "bg-white text-ink ring-1 ring-mist hover:bg-ink/5"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
 function TagPill({ tag }: { tag: string }) {
   const { t } = useT();
   const label = (en as Record<string, string>)[`tag_${tag}`] ? t(`tag_${tag}` as keyof typeof en) : tag;
@@ -515,14 +541,14 @@ export default function Finder({ initial = null }: { initial?: Data | null }) {
                   {t("clear")}
                 </button>
               </div>
-              <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
-                <Chip active={radius === null} onClick={() => setRadius(null)}>
+              <div className="mt-3 grid grid-cols-6 gap-1.5 sm:gap-2">
+                <RadiusChip wide active={radius === null} onClick={() => setRadius(null)}>
                   {t("anyDistance")}
-                </Chip>
+                </RadiusChip>
                 {RADII.map((km) => (
-                  <Chip key={km} active={radius === km} onClick={() => setRadius(km)}>
+                  <RadiusChip key={km} active={radius === km} onClick={() => setRadius(km)}>
                     {km} km
-                  </Chip>
+                  </RadiusChip>
                 ))}
               </div>
             </div>
