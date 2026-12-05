@@ -9,8 +9,12 @@ const notoSans = Noto_Sans_Ethiopic({ subsets: ["ethiopic"], variable: "--font-n
 const notoSerif = Noto_Serif_Ethiopic({ subsets: ["ethiopic"], variable: "--font-noto-serif-ethiopic" });
 
 export const metadata: Metadata = {
-  title: "MenuQR: find food near you",
-  description: "Find restaurants around you, their dishes and prices, in English or Amharic.",
+  metadataBase: new URL("https://rikashmigeb.et"),
+  title: { default: "Cheap food in Addis Ababa | ርካሽ ምግብ በአዲስ አበባ – Rikashmigeb", template: "%s | Rikashmigeb" },
+  description: "Compare dish prices at restaurants in Addis Ababa. Find the cheapest shiro, tibs, firfir and more near you, in English or Amharic.",
+  alternates: { canonical: "/" },
+  openGraph: { type: "website", siteName: "Rikashmigeb", locale: "en_ET", url: "/" },
+  robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {

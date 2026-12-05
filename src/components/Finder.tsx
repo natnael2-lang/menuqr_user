@@ -247,10 +247,10 @@ function Skeleton() {
 
 /* ---------- the page ---------- */
 
-export default function Finder() {
+export default function Finder({ initial = null }: { initial?: Data | null }) {
   const { t, lang, setLang } = useT();
 
-  const [data, setData] = useState<Data | null>(null);
+  const [data, setData] = useState<Data | null>(initial);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -271,10 +271,9 @@ export default function Finder() {
     trackVisit();
   }, []);
 
-  console.log(coords)
-
   // Load every approved restaurant and dish (cached on the server for a few minutes).
   useEffect(() => {
+    if (attempt === 0 && initial) return; // already loaded on the server
     let alive = true;
     setFailed(false);
     fetch("/api/finder")
@@ -287,7 +286,7 @@ export default function Finder() {
     return () => {
       alive = false;
     };
-  }, [attempt]);
+  }, [attempt, initial]);
 
   // Count people who actually search, not every keystroke.
   useEffect(() => {
@@ -317,7 +316,6 @@ export default function Finder() {
       })),
     [data, coords],
   );
-  console.log(located)
   const byUid = useMemo(() => new Map(located.map((r) => [r.uid, r] as const)), [located]);
 
   const restaurants = useMemo(() => {
@@ -383,15 +381,40 @@ export default function Finder() {
   function locate() {
     if (!("geolocation" in navigator)) return setLoc("denied");
     setLoc("loading");
-    navigator.geolocation.getCurrentPosition(
+    let best: GeolocationPosition | null = null;
+    let watchId = 0;
+
+    const finish = (pos: GeolocationPosition) => {
+      navigator.geolocation.clearWatch(watchId);
+      setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      setLoc("on");
+      setSort("near");
+      trackUse("nearby");
+    };
+
+    // Keep the most accurate GPS fix for up to 15 s; stop early once it is within 50 m.
+    const timer = setTimeout(() => {
+      if (best) finish(best);
+      else {
+        navigator.geolocation.clearWatch(watchId);
+        setLoc("denied");
+      }
+    }, 15000);
+
+    watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setLoc("on");
-        setSort("near");
-        trackUse("nearby");
+        if (!best || pos.coords.accuracy < best.coords.accuracy) best = pos;
+        if (pos.coords.accuracy <= 50) {
+          clearTimeout(timer);
+          finish(pos);
+        }
       },
-      () => setLoc("denied"),
-      { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 },
+      () => {
+        clearTimeout(timer);
+        navigator.geolocation.clearWatch(watchId);
+        setLoc("denied");
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
     );
   }
 
