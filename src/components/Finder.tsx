@@ -78,26 +78,16 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   );
 }
 
-/** Compact pill for the distance row: fills its grid cell, so five fit on a phone without scrolling. */
-function RadiusChip({
-  active,
-  onClick,
-  wide,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  wide?: boolean;
-  children: ReactNode;
-}) {
+/** Compact pill for the distance row. */
+function RadiusChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`h-9 min-w-0 cursor-pointer truncate rounded-full px-2 text-[13px] font-semibold transition-colors sm:h-10 sm:text-sm ${
-        wide ? "col-span-2" : ""
-      } ${active ? "bg-ink text-paper" : "bg-white text-ink ring-1 ring-mist hover:bg-ink/5"}`}
+      className={`h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition-colors sm:h-10 sm:px-4 sm:text-sm ${
+        active ? "bg-ink text-paper" : "bg-white text-ink ring-1 ring-mist hover:bg-ink/5"
+      }`}
     >
       {children}
     </button>
@@ -541,8 +531,9 @@ export default function Finder({ initial = null }: { initial?: Data | null }) {
                   {t("clear")}
                 </button>
               </div>
-              <div className="mt-3 grid grid-cols-6 gap-1.5 sm:gap-2">
-                <RadiusChip wide active={radius === null} onClick={() => setRadius(null)}>
+              {/* Scrolls sideways with a very thin bar. The ring-1 outlines need a little padding so the box doesn't clip them. */}
+              <div className="mt-3 flex gap-2 overflow-x-auto px-0.5 pb-2 pt-0.5 [scrollbar-color:rgb(0_0_0/0.25)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-[3px] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-black/25 [&::-webkit-scrollbar-track]:bg-transparent">
+                <RadiusChip active={radius === null} onClick={() => setRadius(null)}>
                   {t("anyDistance")}
                 </RadiusChip>
                 {RADII.map((km) => (
