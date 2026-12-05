@@ -1,6 +1,6 @@
 "use client";
 
-import { LocateFixed, MapPin, Navigation, Phone, Search, UtensilsCrossed, X } from "lucide-react";
+import { Loader2, LocateFixed, MapPin, Navigation, Phone, Search, UtensilsCrossed, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { distanceKm, formatDistance, type Point } from "@/lib/geo";
 import { am, en, useT } from "@/lib/i18n";
@@ -503,17 +503,18 @@ export default function Finder({ initial = null }: { initial?: Data | null }) {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="font-semibold leading-snug">{t("nearTitle")}</p>
-                <p className={`mt-0.5 text-sm ${loc === "denied" ? "text-chili" : "text-muted"}`}>
-                  {loc === "denied" ? t("locatingFailed") : t("nearHelp")}
+                <p className={`mt-0.5 text-sm ${loc === "denied" ? "text-chili" : "text-muted"}`} aria-live="polite">
+                  {loc === "denied" ? t("locatingFailed") : loc === "loading" ? t("gettingLocation") : t("nearHelp")}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={locate}
                 disabled={loc === "loading"}
-                className="h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-turmeric px-5 text-sm font-bold hover:brightness-95 disabled:opacity-60"
+                aria-label={loc === "loading" ? t("gettingLocation") : t("nearMe")}
+                className="inline-flex h-11 w-28 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full bg-turmeric px-3 text-sm font-bold hover:brightness-95 disabled:cursor-wait disabled:opacity-60"
               >
-                {loc === "loading" ? t("gettingLocation") : t("nearMe")}
+                {loc === "loading" ? <Loader2 size={20} className="animate-spin" aria-hidden="true" /> : t("nearMe")}
               </button>
             </div>
           ) : (
@@ -531,8 +532,8 @@ export default function Finder({ initial = null }: { initial?: Data | null }) {
                   {t("clear")}
                 </button>
               </div>
-              {/* Scrolls sideways with a very thin bar. The ring-1 outlines need a little padding so the box doesn't clip them. */}
-              <div className="mt-3 flex gap-2 overflow-x-auto px-0.5 pb-2 pt-0.5 [scrollbar-color:rgb(0_0_0/0.25)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-[3px] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-black/25 [&::-webkit-scrollbar-track]:bg-transparent">
+              {/* Scrolls sideways with the scrollbar hidden. The ring-1 outlines need a little padding so the box doesn't clip them. */}
+              <div className="mt-3 flex gap-2 overflow-x-auto px-0.5 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <RadiusChip active={radius === null} onClick={() => setRadius(null)}>
                   {t("anyDistance")}
                 </RadiusChip>
