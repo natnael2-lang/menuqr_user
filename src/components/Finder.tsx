@@ -497,7 +497,8 @@ export default function Finder({ initial = null }: { initial?: Data | null }) {
       <div className="relative z-10 mx-auto -mt-10 max-w-3xl px-4">
         <section className="rounded-3xl border border-mist bg-white p-4 shadow-sm sm:p-5">
           {!coords ? (
-            <div className="flex items-center gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
               <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-turmeric-soft">
                 <LocateFixed size={21} aria-hidden="true" />
               </span>
@@ -507,12 +508,13 @@ export default function Finder({ initial = null }: { initial?: Data | null }) {
                   {loc === "denied" ? t("locatingFailed") : loc === "loading" ? t("gettingLocation") : t("nearHelp")}
                 </p>
               </div>
+              </div>
               <button
                 type="button"
                 onClick={locate}
                 disabled={loc === "loading"}
                 aria-label={loc === "loading" ? t("gettingLocation") : t("nearMe")}
-                className="inline-flex h-11 w-28 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full bg-turmeric px-3 text-sm font-bold hover:brightness-95 disabled:cursor-wait disabled:opacity-60"
+                className="inline-flex h-11 w-full shrink-0 sm:w-28 cursor-pointer items-center justify-center whitespace-nowrap rounded-full bg-turmeric px-3 text-sm font-bold hover:brightness-95 disabled:cursor-wait disabled:opacity-60"
               >
                 {loc === "loading" ? <Loader2 size={20} className="animate-spin" aria-hidden="true" /> : t("nearMe")}
               </button>
